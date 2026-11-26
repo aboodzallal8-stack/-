@@ -1,0 +1,48 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local function scanGuiButtons()
+	print("===== [ GUI BUTTONS IN PLAYERGUI ] =====")
+	for _, obj in ipairs(playerGui:GetDescendants()) do
+		if obj:IsA("GuiButton") then
+			print(string.format("[Button] Name: %s | Text: %s | Visible: %s | Path: %s",
+				obj.Name,
+				obj:IsA("TextButton") and obj.Text or "N/A",
+				tostring(obj.Visible),
+				obj:GetFullName()
+			))
+		end
+	end
+end
+
+local function scanRemotes()
+	print("===== [ REMOTES IN REPLICATEDSTORAGE ] =====")
+	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+			print(string.format("[%s] Name: %s | Path: %s",
+				obj.ClassName,
+				obj.Name,
+				obj:GetFullName()
+			))
+		end
+	end
+end
+
+scanGuiButtons()
+scanRemotes()
+
+-- مراقبة أي أزرار أو ريموتات تُضاف لاحقاً أثناء اللعب أو عند استلام السكين
+playerGui.DescendantAdded:Connect(function(obj)
+	if obj:IsA("GuiButton") then
+		print("[New Button Added] Name: " .. obj.Name .. " | Path: " .. obj:GetFullName())
+	end
+end)
+
+ReplicatedStorage.DescendantAdded:Connect(function(obj)
+	if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+		print("[New Remote Added] Class: " .. obj.ClassName .. " | Name: " .. obj.Name)
+	end
+end)
