@@ -1,48 +1,296 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LocalPlayer = Players.LocalPlayer
-local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+local isMobile = UserInputService.TouchEnabled
 
-local function scanGuiButtons()
-	print("===== [ GUI BUTTONS IN PLAYERGUI ] =====")
-	for _, obj in ipairs(playerGui:GetDescendants()) do
-		if obj:IsA("GuiButton") then
-			print(string.format("[Button] Name: %s | Text: %s | Visible: %s | Path: %s",
-				obj.Name,
-				obj:IsA("TextButton") and obj.Text or "N/A",
-				tostring(obj.Visible),
-				obj:GetFullName()
-			))
-		end
+-- ==========================================
+-- 1. إنشاء نافذة Console تلقائية على الشاشة
+-- ==========================================
+local logLines = {}
+local outputBox = nil
+local mainFrame = nil
+
+local function appendConsole(text)
+	local stamp = os.date("%H:%M:%S")
+	local line = string.format("[%s] %s", stamp, tostring(text))
+	table.insert(logLines, line)
+	if #logLines > 250 then
+		table.remove(logLines, 1)
 	end
+	if outputBox then
+		outputBox.Text = table.concat(logLines, "\n")
+	end
+	print(text)
 end
 
-local function scanRemotes()
-	print("===== [ REMOTES IN REPLICATEDSTORAGE ] =====")
+local function createMobileConsole()
+	local parentGui = LocalPlayer:WaitForChild("PlayerGui")
+	local oldGui = parentGui:FindFirstChild("AutoMobileConsoleGui")
+	if oldGui then
+		oldGui:Destroy()
+	end
+
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "AutoMobileConsoleGui"
+	screenGui.ResetOnSpawn = false
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	screenGui.Parent = parentGui
+
+	mainFrame = Instance.new("Frame")
+	mainFrame.Name = "ConsoleWindow"
+	mainFrame.Size = UDim2.new(0.92, 0, 0.42, 0)
+	mainFrame.Position = UDim2.new(0.04, 0, 0.04, 0)
+	mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	mainFrame.BorderSizePixel = 0
+	mainFrame.Active = true
+	mainFrame.Draggable = true
+	mainFrame.Parent = screenGui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = mainFrame
+
+	local topBar = Instance.new("Frame")
+	topBar.Size = UDim2.new(1, 0, 0, 32)
+	topBar.BackgroundColor3 = Color3.fromRGB(32, 32, 40)
+	topBar.BorderSizePixel = 0
+	topBar.Parent = mainFrame
+
+	local topCorner = Instance.new("UICorner")
+	topCorner.CornerRadius = UDim.new(0, 8)
+	topCorner.Parent = topBar
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Size = UDim2.new(0.55, -8, 1, 0)
+	titleLabel.Position = UDim2.new(0, 8, 0, 0)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Text = "MOBILE CONSOLE"
+	titleLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.Font = Enum.Font.Code
+	titleLabel.TextSize = 13
+	titleLabel.Parent = topBar
+
+	local clearBtn = Instance.new("TextButton")
+	clearBtn.Size = UDim2.new(0, 56, 0, 24)
+	clearBtn.Position = UDim2.new(1, -122, 0.5, -12)
+	clearBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 75)
+	clearBtn.Text = "Clear"
+	clearBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	clearBtn.Font = Enum.Font.SourceSansBold
+	clearBtn.TextSize = 12
+	clearBtn.Parent = topBar
+
+	local toggleBtn = Instance.new("TextButton")
+	toggleBtn.Size = UDim2.new(0, 56, 0, 24)
+	toggleBtn.Position = UDim2.new(1, -62, 0.5, -12)
+	toggleBtn.BackgroundColor3 = Color3.fromRGB(140, 55, 55)
+	toggleBtn.Text = "Hide"
+	toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	toggleBtn.Font = Enum.Font.SourceSansBold
+	toggleBtn.TextSize = 12
+	toggleBtn.Parent = topBar
+
+	local scrollFrame = Instance.new("ScrollingFrame")
+	scrollFrame.Size = UDim2.new(1, -12, 1, -40)
+	scrollFrame.Position = UDim2.new(0, 6, 0, 36)
+	scrollFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 15)
+	scrollFrame.BorderSizePixel = 0
+	scrollFrame.ScrollBarThickness = 6
+	scrollFrame.CanvasSize = UDim2.new(0, 0, 4, 0)
+	scrollFrame.Parent = mainFrame
+
+	outputBox = Instance.new("TextBox")
+	outputBox.Size = UDim2.new(1, -8, 1, 0)
+	outputBox.Position = UDim2.new(0, 4, 0, 0)
+	outputBox.BackgroundTransparency = 1
+	outputBox.Text = table.concat(logLines, "\n")
+	outputBox.TextColor3 = Color3.fromRGB(230, 230, 235)
+	outputBox.TextXAlignment = Enum.TextXAlignment.Left
+	outputBox.TextYAlignment = Enum.TextYAlignment.Top
+	outputBox.TextWrapped = true
+	outputBox.MultiLine = true
+	outputBox.ClearTextOnFocus = false
+	outputBox.Font = Enum.Font.Code
+	outputBox.TextSize = 11
+	outputBox.Parent = scrollFrame
+
+	local minimized = false
+	toggleBtn.MouseButton1Click:Connect(function()
+		minimized = not minimized
+		scrollFrame.Visible = not minimized
+		toggleBtn.Text = minimized and "Show" or "Hide"
+		mainFrame.Size = minimized and UDim2.new(0.55, 0, 0, 32) or UDim2.new(0.92, 0, 0.42, 0)
+	end)
+
+	clearBtn.MouseButton1Click:Connect(function()
+		table.clear(logLines)
+		outputBox.Text = ""
+	end)
+end
+
+-- ==========================================
+-- 2. فحص الأزرار والريموتات وطباعتها
+-- ==========================================
+local BLOCKED_REMOTES = {
+	HandleTouched = true,
+	Stab = true,
+	Slash = true,
+	KnifeHit = true,
+	Touched = true
+}
+
+local function isStabRelatedName(nameStr)
+	local lower = string.lower(nameStr or "")
+	if BLOCKED_REMOTES[nameStr] then
+		return true
+	end
+	local hasStabWord = string.find(lower, "stab")
+		or string.find(lower, "slash")
+		or string.find(lower, "knife")
+		or string.find(lower, "touch")
+		or string.find(lower, "hit")
+	local hasExcludedWord = string.find(lower, "throw")
+		or string.find(lower, "shoot")
+		or string.find(lower, "gun")
+		or string.find(lower, "shop")
+		or string.find(lower, "trade")
+	return hasStabWord and not hasExcludedWord
+end
+
+local function scanInitialItems()
+	appendConsole("=== SCANNING PLAYERGUI BUTTONS ===")
+	local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+	if playerGui then
+		for _, obj in ipairs(playerGui:GetDescendants()) do
+			if obj:IsA("GuiButton") then
+				appendConsole(string.format("[Btn] %s | Text:%s | Vis:%s",
+					obj.Name,
+					obj:IsA("TextButton") and obj.Text or "-",
+					tostring(obj.Visible)
+				))
+			end
+		end
+	end
+
+	appendConsole("=== SCANNING REPLICATEDSTORAGE ===")
 	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
-		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
-			print(string.format("[%s] Name: %s | Path: %s",
-				obj.ClassName,
-				obj.Name,
-				obj:GetFullName()
-			))
+		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") or obj:IsA("BindableEvent") then
+			appendConsole(string.format("[%s] %s", obj.ClassName, obj.Name))
 		end
 	end
 end
 
-scanGuiButtons()
-scanRemotes()
+-- ==========================================
+-- 3. تعطيل اللمس والضغط والطعن للسكين
+-- ==========================================
+local trackedTools = {}
 
--- مراقبة أي أزرار أو ريموتات تُضاف لاحقاً أثناء اللعب أو عند استلام السكين
-playerGui.DescendantAdded:Connect(function(obj)
-	if obj:IsA("GuiButton") then
-		print("[New Button Added] Name: " .. obj.Name .. " | Path: " .. obj:GetFullName())
+local function blockToolAttack(tool)
+	if not tool or not tool:IsA("Tool") then return end
+
+	if not trackedTools[tool] then
+		trackedTools[tool] = true
+		appendConsole("[Knife Found] " .. tool:GetFullName())
+
+		pcall(function()
+			tool.Enabled = false
+			tool.ManualActivationOnly = true
+			tool:GetPropertyChangedSignal("Enabled"):Connect(function()
+				if tool.Enabled then
+					tool.Enabled = false
+				end
+			end)
+		end)
+
+		pcall(function()
+			tool.Activated:Connect(function()
+				tool.Enabled = false
+				appendConsole("[Blocked Activated] " .. tool.Name)
+			end)
+		end)
+
+		pcall(function()
+			tool.Unequipped:Connect(function()
+				appendConsole("[Unequipped] " .. tool.Name)
+			end)
+		end)
 	end
+
+	for _, desc in ipairs(tool:GetDescendants()) do
+		if desc:IsA("TouchTransmitter") then
+			pcall(function()
+				desc:Destroy()
+			end)
+		elseif desc:IsA("BasePart") then
+			desc.CanTouch = false
+		elseif desc:IsA("RemoteEvent") and isStabRelatedName(desc.Name) then
+			pcall(function()
+				desc:Destroy()
+			end)
+		end
+	end
+end
+
+-- إخفاء أزرار الطعن الظاهرة في الجوال
+local function handleGuiButton(obj)
+	if obj:IsA("GuiButton") then
+		if isMobile and isStabRelatedName(obj.Name) then
+			obj.Visible = false
+			obj.Active = false
+			obj:GetPropertyChangedSignal("Visible"):Connect(function()
+				if obj.Visible then
+					obj.Visible = false
+				end
+			end)
+		end
+	end
+end
+
+-- تشغيل الكونسول والفحص فوراً
+createMobileConsole()
+appendConsole("Console started on mobile.")
+scanInitialItems()
+
+task.spawn(function()
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+	for _, v in ipairs(playerGui:GetDescendants()) do
+		handleGuiButton(v)
+	end
+	playerGui.DescendantAdded:Connect(function(obj)
+		handleGuiButton(obj)
+		if obj:IsA("GuiButton") then
+			appendConsole("[+Btn] " .. obj.Name .. " | Vis:" .. tostring(obj.Visible))
+		end
+	end)
 end)
 
 ReplicatedStorage.DescendantAdded:Connect(function(obj)
-	if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
-		print("[New Remote Added] Class: " .. obj.ClassName .. " | Name: " .. obj.Name)
+	if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") or obj:IsA("BindableEvent") then
+		appendConsole("[+Remote] " .. obj.ClassName .. " : " .. obj.Name)
+	end
+end)
+
+-- مراقبة السكين أثناء اللعب
+RunService.Heartbeat:Connect(function()
+	local char = LocalPlayer.Character
+	if char then
+		for _, item in ipairs(char:GetChildren()) do
+			if item:IsA("Tool") and string.find(string.lower(item.Name), "knife") then
+				blockToolAttack(item)
+			end
+		end
+	end
+
+	local backpack = LocalPlayer:FindFirstChild("Backpack")
+	if backpack then
+		for _, item in ipairs(backpack:GetChildren()) do
+			if item:IsA("Tool") and string.find(string.lower(item.Name), "knife") then
+				blockToolAttack(item)
+			end
+		end
 	end
 end)
